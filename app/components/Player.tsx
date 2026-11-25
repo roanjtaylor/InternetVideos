@@ -438,7 +438,6 @@ function Details({ video, onSeek }: { video: Video; onSeek: (seconds: number) =>
   const t = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [expanded, setExpanded] = useState(false);
   const [channel, setChannel] = useState<ChannelInfo | null>(null);
   const [subscriptionId, setSubscriptionId] = useState<string | null | undefined>(undefined);
   const { rating } = useRating(video.id);
@@ -446,7 +445,6 @@ function Details({ video, onSeek }: { video: Video; onSeek: (seconds: number) =>
   const [askOpen, setAskOpen] = useState(false);
 
   useEffect(() => {
-    setExpanded(false);
     setChannel(null);
     setSubscriptionId(undefined);
     let alive = true;
@@ -573,27 +571,18 @@ function Details({ video, onSeek }: { video: Video; onSeek: (seconds: number) =>
         <ActionButton icon="sparkles-outline" label="Ask" onPress={ask} />
       </ScrollView>
 
-      {expanded ? (
-        <View style={[styles.description, { backgroundColor: t.surface }]}>
-          <View style={styles.stats}>
-            {video.viewCount !== undefined && <Stat value={video.viewCount.toLocaleString()} label="Views" />}
-            {video.likeCount !== undefined && <Stat value={video.likeCount.toLocaleString()} label="Likes" />}
-            {!!video.publishedAt && <Stat value={shortDate(video.publishedAt)} label="Published" />}
-          </View>
-          {!!video.description && (
-            <Text style={[styles.descriptionText, { color: t.text }]} selectable>
-              <LinkedText text={video.description.trim()} onSeek={onSeek} color={t.link} />
-            </Text>
-          )}
-          <Pressable onPress={() => setExpanded(false)} hitSlop={8}>
-            <Text style={[styles.seeMore, { color: t.text }]}>Show less</Text>
-          </Pressable>
+      <View style={[styles.description, { backgroundColor: t.surface }]}>
+        <View style={styles.stats}>
+          {video.viewCount !== undefined && <Stat value={video.viewCount.toLocaleString()} label="Views" />}
+          {video.likeCount !== undefined && <Stat value={video.likeCount.toLocaleString()} label="Likes" />}
+          {!!video.publishedAt && <Stat value={shortDate(video.publishedAt)} label="Published" />}
         </View>
-      ) : (
-        <Pressable onPress={() => setExpanded(true)} style={[styles.seeMoreBtn, { backgroundColor: t.surface }]}>
-          <Text style={[styles.seeMore, { color: t.text }]}>See more</Text>
-        </Pressable>
-      )}
+        {!!video.description && (
+          <Text style={[styles.descriptionText, { color: t.text }]} selectable>
+            <LinkedText text={video.description.trim()} onSeek={onSeek} color={t.link} />
+          </Text>
+        )}
+      </View>
       <GeminiSheet
         visible={askOpen}
         videoId={video.id}
@@ -704,8 +693,6 @@ const styles = StyleSheet.create({
   rateGroup: { flexDirection: 'row', alignItems: 'center', height: 36, borderRadius: 18, overflow: 'hidden' },
   rateBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 36, paddingHorizontal: 16 },
   rateDivider: { width: StyleSheet.hairlineWidth, height: 20, opacity: 0.6 },
-  seeMoreBtn: { marginHorizontal: 16, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  seeMore: { fontSize: 14, fontWeight: '600' },
   channelRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 12 },
   channelInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 36, height: 36, borderRadius: 18 },

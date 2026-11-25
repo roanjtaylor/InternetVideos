@@ -191,6 +191,19 @@ async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): 
 
 // ---- Shaping ---------------------------------------------------------------
 
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/**
+ * Undoes HTML/XML escaping, as found in search results and channel feeds. One
+ * pass, so "&amp;lt;" becomes the literal "&lt;".
+ */
+const decodeEntities = (t = '') =>
+  t.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match: string, e: string) => {
+    if (e[0] !== '#') return ENTITIES[e] ?? match;
+    const hex = e[1].toLowerCase() === 'x';
+    return String.fromCodePoint(parseInt(e.slice(hex ? 2 : 1), hex ? 16 : 10));
+  });
+
 function bestThumb(sn: any): string | null {
   const th = sn?.thumbnails;
   // Largest first: a full-width card on a phone is ~1000 physical pixels across.
@@ -216,12 +229,12 @@ function videoFromSearchItem(item: any): Video {
   const sn = item.snippet ?? {};
   return {
     id: item.id?.videoId,
-    title: sn.title,
+    title: decodeEntities(sn.title),
     channelId: sn.channelId,
-    channelTitle: sn.channelTitle,
+    channelTitle: decodeEntities(sn.channelTitle),
     publishedAt: sn.publishedAt,
     thumbnail: bestThumb(sn),
-    description: sn.description || undefined,
+    description: decodeEntities(sn.description) || undefined,
   };
 }
 
@@ -345,9 +358,6 @@ export async function getRating(videoId: string): Promise<Rating> {
 /** A channel's uploads playlist is its id with UC swapped for UU. */
 export const uploadsPlaylistId = (channelId: string) => 'UU' + channelId.slice(2);
 
-const xmlDecode = (t: string) =>
-  t.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
-
 /** A channel's latest ~15 uploads from its public Atom feed. Not the Data API: costs no quota. */
 async function channelFeed(channelId: string): Promise<Video[]> {
   const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`);
@@ -361,9 +371,9 @@ async function channelFeed(channelId: string): Promise<Video[]> {
     if (!id || !published) continue;
     out.push({
       id,
-      title: xmlDecode(/<title>([^<]*)</.exec(e)?.[1] ?? ''),
+      title: decodeEntities(/<title>([^<]*)</.exec(e)?.[1]),
       channelId,
-      channelTitle: xmlDecode(/<author>\s*<name>([^<]*)</.exec(e)?.[1] ?? ''),
+      channelTitle: decodeEntities(/<author>\s*<name>([^<]*)</.exec(e)?.[1]),
       publishedAt: published,
       thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     });
