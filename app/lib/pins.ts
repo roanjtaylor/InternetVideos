@@ -1,7 +1,7 @@
 /**
  * Playlists pinned to Home, kept on the phone. Until you pin anything, a
- * playlist of yours called "Watch later" (any case) is pinned for you, so
- * Home mirrors the queue YouTube keeps out of its API.
+ * playlist of yours called "Watch later" (see isWatchLaterTitle) is pinned
+ * for you, so Home mirrors the queue YouTube keeps out of its API.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
@@ -41,7 +41,9 @@ function save(next: Pins) {
   notify();
 }
 
-export const isWatchLaterTitle = (title: string) => title.trim().toLowerCase() === 'watch later';
+/** Emoji and punctuation are ignored, so "📌 Watch Later" counts (it tells yours apart from YouTube's own). */
+export const isWatchLaterTitle = (title: string) =>
+  title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === 'watch later';
 
 /** The pinned playlists, in pin order, resolved against the current playlist list. */
 export function pinnedPlaylists(all: Playlist[], p: Pins | null): Playlist[] {

@@ -332,20 +332,21 @@ export async function channelInfo(channelId: string): Promise<ChannelInfo> {
 }
 
 /** Everything the player shows for one video: description, duration, views and likes. 1 unit. */
-export async function videoDetails(videoId: string): Promise<Partial<Video>> {
+export async function videoDetails(videoId: string): Promise<Video> {
   const resp = await ytGet('videos', { part: 'snippet,contentDetails,statistics', id: videoId });
   const it = resp.items?.[0];
   if (!it) throw new Error('Video not found.');
-  const v: Partial<Video> = {
+  const v: Video = {
     id: it.id,
     title: it.snippet?.title,
     channelId: it.snippet?.channelId,
     channelTitle: it.snippet?.channelTitle,
     publishedAt: it.snippet?.publishedAt,
+    thumbnail: bestThumb(it.snippet),
     description: it.snippet?.description || undefined,
     duration: parseIsoDuration(it.contentDetails?.duration),
   };
-  applyStats(v as Video, it.statistics);
+  applyStats(v, it.statistics);
   return v;
 }
 

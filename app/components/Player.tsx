@@ -32,6 +32,7 @@ import { embed, PlayerEmbed } from '@/components/PlayerEmbed';
 import { api, ChannelInfo, formatCount, shortDate, timeAgo, Video } from '@/lib/api';
 import { rateVideo, useRating } from '@/lib/rating';
 import { saveProgress } from '@/lib/history';
+import { parseVideoLink } from '@/lib/links';
 import { allowRotation, lockLandscape, lockPortrait } from '@/lib/orientation';
 import { shareVideo } from '@/lib/share';
 import {
@@ -39,6 +40,7 @@ import {
   expandPlayer,
   getPlayback,
   minimizePlayer,
+  openLinkedVideo,
   resetPlayback,
   setPlaying,
   togglePlaying,
@@ -370,7 +372,9 @@ function PlayerView() {
         <Animated.View
           style={[styles.details, { top: videoTop + videoH }, backdrop]}
           pointerEvents={isMini ? 'none' : 'auto'}>
+          {/* Keyed so a new video starts at the top, with nothing left over from the last. */}
           <Details
+            key={video.id}
             video={video}
             onSeek={(sec) => {
               embed.seek(sec);
@@ -488,6 +492,17 @@ function Details({ video, onSeek }: { video: Video; onSeek: (seconds: number) =>
 
   const ask = () => setAskOpen(true);
 
+  // A link to a video plays here; every other link goes to the system.
+  const openLink = (href: string) => {
+    const link = parseVideoLink(href);
+    if (!link) Linking.openURL(href).catch(() => {});
+    else if (link.id === video.id) onSeek(link.start ?? 0);
+    else
+      openLinkedVideo(link.id, link.start).catch((e: any) =>
+        Alert.alert('Could not open video', e.message ?? String(e)),
+      );
+  };
+
   const openChannel = () => {
     minimizePlayer();
     router.push({ pathname: '/channel/[id]', params: { id: video.channelId, title: video.channelTitle } });
@@ -579,7 +594,7 @@ function Details({ video, onSeek }: { video: Video; onSeek: (seconds: number) =>
         </View>
         {!!video.description && (
           <Text style={[styles.descriptionText, { color: t.text }]} selectable>
-            <LinkedText text={video.description.trim()} onSeek={onSeek} color={t.link} />
+            <LinkedText text={video.description.trim()} onSeek={onSeek} onLink={openLink} color={t.link} />
           </Text>
         )}
       </View>
@@ -599,8 +614,18 @@ function Details({ video, onSeek }: { video: Video; onSeek: (seconds: number) =>
 
 const LINKS = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)|(?<![\w:])(?:(\d{1,2}):)?(\d{1,2}):([0-5]\d)(?![\w:])/g;
 
-/** Description text with web links (opened in the browser) and 1:23 / 1:02:03 timestamps (seek) made tappable. */
-function LinkedText({ text, onSeek, color }: { text: string; onSeek: (s: number) => void; color: string }) {
+/** Description text with web links and 1:23 / 1:02:03 timestamps (seek) made tappable. */
+function LinkedText({
+  text,
+  onSeek,
+  onLink,
+  color,
+}: {
+  text: string;
+  onSeek: (s: number) => void;
+  onLink: (href: string) => void;
+  color: string;
+}) {
   const parts: React.ReactNode[] = [];
   let last = 0;
   for (const m of text.matchAll(LINKS)) {
@@ -611,7 +636,7 @@ function LinkedText({ text, onSeek, color }: { text: string; onSeek: (s: number)
     if (m[1]) {
       const href = shown.startsWith('www.') ? `https://${shown}` : shown;
       parts.push(
-        <Text key={i} style={{ color }} onPress={() => Linking.openURL(href).catch(() => {})}>
+        <Text key={i} style={{ color }} onPress={() => onLink(href)}>
           {shown}
         </Text>,
       );

@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 
+import { api } from './api';
 import { recordWatch, resumePosition } from './history';
 import { allowRotation } from './orientation';
 import type { Video } from './youtube';
@@ -29,11 +30,27 @@ function set(patch: Partial<PlayerState>) {
   listeners.forEach((l) => l());
 }
 
-export function openVideo(video: Video) {
-  set({ video, mode: 'full', session: state.session + 1, playing: true, resumeAt: resumePosition(video.id) });
+export function openVideo(video: Video, startAt?: number) {
+  const resumeAt = startAt ?? resumePosition(video.id);
+  set({ video, mode: 'full', session: state.session + 1, playing: true, resumeAt });
   recordWatch(video);
   // Let the screen follow the phone right away, before the player has mounted.
   allowRotation();
+}
+
+let latestLink = 0;
+
+/**
+ * Switch the open player to a video known only by id (a link in a description),
+ * looking up its details first (1 unit). Dropped if, while that was loading,
+ * another link was tapped, another video was opened or the player was closed.
+ */
+export async function openLinkedVideo(id: string, startAt?: number) {
+  const link = ++latestLink;
+  const { session } = state;
+  const video = await api.video(id);
+  if (link !== latestLink || session !== state.session || !state.video) return;
+  openVideo(video, startAt);
 }
 
 /** Merge freshly fetched details (views, likes, description) into the open video. */
